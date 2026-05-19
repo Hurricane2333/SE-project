@@ -13,7 +13,7 @@ from selenium.webdriver.edge.options import Options
 
 # ==================== 配置 ====================
 KEYWORDS = ["Java", "Python", "C++", "C#", "HTML5", "JavaScript"]
-MAX_PAGES = 1               # 每个关键词最多采集的页数
+MAX_PAGES = 50             # 每个关键词最多采集的页数
 OUTPUT_FILE_TEMPLATE = "data_original/zhaopin_positions_{keyword}.csv"
 FIELD_NAMES = [
     '岗位名称', '公司名称', '薪资', '工作地点', '经验要求', '学历要求',

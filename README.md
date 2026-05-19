@@ -8,6 +8,7 @@
 
 - 支持多关键词批量采集
 - 自动过滤无技能标签的职位
+- 支持知识抽取（岗位实体、技能实体、岗位-技能关系）
 - 智能翻页策略（点击按钮 + URL构造）
 - 随机延时，避免被封锁
 - 数据输出为 CSV 格式
@@ -38,6 +39,21 @@ pip install selenium
 3. **输出结果**：
    - 数据保存到 `data_original/` 文件夹
    - 文件格式：`zhaopin_positions_{keyword}.csv`
+
+4. **运行清洗**（合并、去重、薪资标准化等）：
+   ```bash
+   python src/knowledge_acquisition/zhaopin_clean.py
+   ```
+   - 输出文件：`data/zhaopin_cleaned.csv`
+
+5. **运行知识抽取**（第3步：实体抽取 + 属性抽取 + 关系抽取）：
+   ```bash
+   python src/knowledge_extraction/zhaopin_extract.py
+   ```
+   - 输出文件：
+     - `data/nodes_position.csv`：岗位节点（Position）+ 属性
+     - `data/nodes_skill.csv`：技能节点（Skill）
+     - `data/rel_pos_skill.csv`：岗位-技能关系（Position)-[:REQUIRE]->(Skill)
 
 ## 数据字段
 
@@ -71,6 +87,29 @@ SE-Project-Alpha/
 ├── src/
 │   └── knowledge_acquisition/
 │       └── zhaopin_stable.py    # 智联招聘爬虫主程序
+│   └── knowledge_extraction/
+│       └── zhaopin_extract.py   # 知识抽取：节点与关系CSV生成
 ├── data_original/                # 原始数据输出目录
+├── data/                         # 清洗后与抽取结果目录
 └── README.md                     # 项目说明文档
 ```
+
+## 知识抽取产物说明
+
+知识抽取基于 `data/zhaopin_cleaned.csv` 的字段（岗位名称、薪资、地点、经验、学历、公司信息、技能标签、详情页链接），输出三类图谱导入文件：
+
+1. **实体抽取**
+   - `data/nodes_position.csv`：岗位实体（Position）
+   - `data/nodes_skill.csv`：技能实体（Skill）
+
+2. **属性抽取**
+   - 位于 `data/nodes_position.csv` 的列中，例如：
+     - `salary_text/salary_min/salary_max/salary_months`（薪资）
+     - `city/city_display`（城市与展示文本）
+     - `working_exp/edu_level`（经验/学历）
+     - `company_*`（公司信息）
+
+3. **关系抽取**
+   - `data/rel_pos_skill.csv`：岗位-技能关系（REQUIRE）
+     - `:START_ID` 对应岗位 `id:ID`
+     - `:END_ID` 对应技能 `id:ID`
