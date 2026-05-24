@@ -54,7 +54,7 @@ pip install selenium
      - `nodes_skill.csv`: 技能实体
      - `nodes_city.csv`: 城市实体（IN_CITY）
      - `nodes_company.csv`: 公司实体
-     - `rel_pos_skill.csv`: 岗位-技能关系 (REQUIRE)
+     - `rel_pos_skill.csv`: 岗位-技能关系 (REQUIRE) 
      - `rel_pos_city.csv`: 岗位-城市关系 (IN_CITY)
      - `rel_pos_company.csv`: 岗位-公司关系 (POSTED_BY)
 
