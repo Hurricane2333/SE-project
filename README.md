@@ -69,14 +69,9 @@ pip install selenium
      - 层级标准化：识别 `intern`/`junior`/`mid`/`senior`/`lead`/`expert` 等层级
      - 晋升路径生成：如 `mid` → `mid_senior → senior`
      - 同名歧义区分：如 `C#资深软件专家(仪器仪表)` vs `C#资深软件专家(半导体/芯片)`
-   - 输出文件（`*_fused.csv`）：
-     - `nodes_position_fused.csv`: 融合后岗位节点（含层级、晋升路径）
-     - `nodes_skill_fused.csv`: 融合后技能节点
-     - `nodes_city_fused.csv`: 城市节点
-     - `nodes_company_fused.csv`: 公司节点
-     - `rel_pos_skill_fused.csv`: 岗位-技能关系
-     - `rel_pos_city_fused.csv`: 岗位-城市关系
-     - `rel_pos_company_fused.csv`: 岗位-公司关系
+   - 输出文件（`data/fusion/` 目录下）：
+     - 实体表：`nodes_position.csv`（含level、base_position、promotion_path字段）、`nodes_skill.csv`、`nodes_city.csv`、`nodes_company.csv`
+     - 关系表：`rel_pos_skill.csv`、`rel_pos_city.csv`、`rel_pos_company.csv`
 
 ## 数据字段
 
@@ -116,6 +111,7 @@ SE-Project-Alpha/
 │       └── zhaopin_fusion.py          # 知识融合清洗：同义词、层级、路径
 ├── data_original/                     # 原始数据输出目录
 ├── data/                              # 清洗后与抽取结果目录
+│   └── fusion/                        # 知识融合清洗输出目录
 └── README.md                          # 项目说明文档
 ```
 
