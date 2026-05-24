@@ -57,19 +57,27 @@ def parse_salary_advanced(s):
     month_match = re.search(r'·(\d+)薪', s)
     months = int(month_match.group(1)) if month_match else 12
 
-    # 提取数字区间
+    # 先尝试提取数字区间（如 8-10, 1-2万）
     match = re.search(r'(\d+(?:\.\d+)?)\s*[-~]\s*(\d+(?:\.\d+)?)', s)
-    if not match:
-        # 无法解析数字区间，保留原串（但理论上不应该）
-        return s
-
-    low = float(match.group(1))
-    high = float(match.group(2))
+    
+    if match:
+        low = float(match.group(1))
+        high = float(match.group(2))
+    else:
+        # 如果没有区间，尝试提取单一数值（如 100元/时, 100元/天）
+        single_match = re.search(r'(\d+(?:\.\d+)?)', s)
+        if not single_match:
+            return s
+        # 单一数值，low和high都设为同一个值
+        low = high = float(single_match.group(1))
 
     # 单位转换：统一为千元/月
-    if '元/天' in s:
-        low = low * 30 / 1000
-        high = high * 30 / 1000
+    if '元/时' in s:
+        low = low * 8 * 22 / 1000  # 时薪 × 8小时/天 × 22天/月 ÷ 1000
+        high = high * 8 * 22 / 1000
+    elif '元/天' in s:
+        low = low * 22 / 1000  # 按每月22工作日计算
+        high = high * 22 / 1000
     elif '万' in s:
         low = low * 10   # 万 -> 千元
         high = high * 10
