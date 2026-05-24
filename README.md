@@ -58,15 +58,25 @@ pip install selenium
      - `rel_pos_city.csv`: 岗位-城市关系 (IN_CITY)
      - `rel_pos_company.csv`: 岗位-公司关系 (POSTED_BY)
 
-5. **知识融合清洗**（同义词合并、层级标准化、歧义区分、晋升路径）：
+5. **知识融合清洗**（同义词合并 + 层级标准化 + 歧义区分 + 晋升路径）：
    ```bash
    python src/knowledge_extraction/zhaopin_fusion.py
    ```
-   - 输出文件：
-     - `data/nodes_position_cleaned.csv`：清洗后的岗位节点（含层级和歧义标注）
-     - `data/nodes_skill_cleaned.csv`：合并后的技能节点
-     - `data/rel_pos_skill_cleaned.csv`：标准化后的岗位-技能关系
-     - `data/career_paths.csv`：职业晋升路径（CAN_TRANSFER_TO）
+   - 功能说明：
+     - 同义词合并：`前端开发`/`web前端` → `前端开发工程师`；`Vue`/`VUE`/`vue` → `Vue`
+     - 剔除重复岗位：按岗位+公司+城市+行业去重，保留薪资最高
+     - 剔除无效技能：过滤"经验"、"熟悉"、"年以上"等无意义词
+     - 层级标准化：识别 `intern`/`junior`/`mid`/`senior`/`lead`/`expert` 等层级
+     - 晋升路径生成：如 `mid` → `mid_senior → senior`
+     - 同名歧义区分：如 `C#资深软件专家(仪器仪表)` vs `C#资深软件专家(半导体/芯片)`
+   - 输出文件（`*_fused.csv`）：
+     - `nodes_position_fused.csv`: 融合后岗位节点（含层级、晋升路径）
+     - `nodes_skill_fused.csv`: 融合后技能节点
+     - `nodes_city_fused.csv`: 城市节点
+     - `nodes_company_fused.csv`: 公司节点
+     - `rel_pos_skill_fused.csv`: 岗位-技能关系
+     - `rel_pos_city_fused.csv`: 岗位-城市关系
+     - `rel_pos_company_fused.csv`: 岗位-公司关系
 
 ## 数据字段
 
