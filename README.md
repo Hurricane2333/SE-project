@@ -2,7 +2,7 @@
 
 ## 项目简介
 
-本项目是一个基于 Selenium 的智联招聘职位信息爬虫与知识图谱构建系统，用于批量采集技术岗位数据并进行知识抽取与融合，最终生成可导入Neo4j的图谱数据。
+本项目是一个基于 Selenium 的智联招聘职位信息爬虫与知识图谱构建系统，用于批量采集技术岗位数据并进行知识抽取与融合，最终生成可导入 Neo4j 的图谱数据。
 
 ## 功能特点
 
@@ -10,8 +10,8 @@
 - 自动过滤无技能标签的职位
 - 智能翻页策略（点击按钮 + URL构造）
 - 随机延时，避免被封锁
-- **知识抽取**：岗位实体、技能实体、岗位-技能关系
-- **知识融合清洗**：同义词合并、层级标准化、歧义区分、职业晋升路径生成
+- **知识抽取**：岗位实体、技能实体、城市实体、公司实体及各类关系
+- **知识融合清洗**：同义词合并、无效技能过滤、重复岗位剔除、层级标准化、歧义区分、职业晋升路径生成
 - 数据输出为 CSV 格式（UTF-8-BOM编码，兼容Excel）
 
 ## 技术栈
@@ -19,11 +19,12 @@
 - Python 3.x
 - Selenium
 - Edge WebDriver
+- pandas
 
 ## 安装依赖
 
 ```bash
-pip install selenium
+pip install selenium pandas
 ```
 
 ## 使用说明
@@ -36,7 +37,7 @@ pip install selenium
    ```bash
    python src/knowledge_acquisition/zhaopin_stable.py
    ```
-   - 数据保存到 `data_original/` 文件夹
+   - 数据保存到 `src/knowledge_acquisition/data_original/` 文件夹
    - 文件格式：`zhaopin_positions_{keyword}.csv`
 
 3. **数据清洗**（合并、去重、薪资标准化）：
@@ -49,12 +50,12 @@ pip install selenium
    ```bash
    python src/knowledge_extraction/zhaopin_extract.py
    ```
-   - 输出文件：
+   - 输出文件（`data/data_extracted/` 目录下）：
      - `nodes_position.csv`: 岗位实体
      - `nodes_skill.csv`: 技能实体
-     - `nodes_city.csv`: 城市实体（IN_CITY）
+     - `nodes_city.csv`: 城市实体
      - `nodes_company.csv`: 公司实体
-     - `rel_pos_skill.csv`: 岗位-技能关系 (REQUIRE) 
+     - `rel_pos_skill.csv`: 岗位-技能关系 (REQUIRES_SKILL)
      - `rel_pos_city.csv`: 岗位-城市关系 (IN_CITY)
      - `rel_pos_company.csv`: 岗位-公司关系 (POSTED_BY)
 
@@ -63,15 +64,22 @@ pip install selenium
    python src/knowledge_extraction/zhaopin_fusion.py
    ```
    - 功能说明：
-     - 同义词合并：`前端开发`/`web前端` → `前端开发工程师`；`Vue`/`VUE`/`vue` → `Vue`
-     - 剔除重复岗位：按岗位+公司+城市+行业去重，保留薪资最高
-     - 剔除无效技能：过滤"经验"、"熟悉"、"年以上"等无意义词
-     - 层级标准化：识别 `intern`/`junior`/`mid`/`senior`/`lead`/`expert` 等层级
-     - 晋升路径生成：如 `mid` → `mid_senior → senior`
-     - 同名歧义区分：如 `C#资深软件专家(仪器仪表)` vs `C#资深软件专家(半导体/芯片)`
+     - **同义词合并**：`前端开发`/`web前端` → `前端开发工程师`；`Vue`/`VUE`/`vue` → `Vue`
+     - **剔除重复岗位**：按 `id:ID` 去重，保留第一条记录
+     - **剔除无效技能**：过滤"经验"、"熟悉"、"年以上"等无意义词
+     - **层级标准化**：识别 `intern`/`junior`/`assistant`/`mid`/`mid_senior`/`senior`/`lead`/`supervisor`/`expert` 等层级
+     - **晋升路径生成**：为每个岗位计算下一、下两级晋升目标
+     - **同名歧义区分**：为同名岗位添加行业标注，如 `Java开发工程师(软件/IT服务)`
    - 输出文件（`data/fusion/` 目录下）：
-     - 实体表：`nodes_position.csv`（含level、base_position、promotion_path字段）、`nodes_skill.csv`、`nodes_city.csv`、`nodes_company.csv`
+     - 实体表：`nodes_position.csv`（新增 `level`、`base_position`、`promotion_path` 字段）、`nodes_skill.csv`、`nodes_city.csv`、`nodes_company.csv`
      - 关系表：`rel_pos_skill.csv`、`rel_pos_city.csv`、`rel_pos_company.csv`
+
+6. **生成岗位晋升关系**：
+   ```bash
+   python src/knowledge_extraction/zhaopin_position_relation.py
+   ```
+   - 功能：基于岗位层级信息，生成岗位间的晋升关系
+   - 输出文件：`data/fusion/rel_pos_promotion.csv`
 
 ## 数据字段
 
@@ -79,7 +87,7 @@ pip install selenium
 |------|------|
 | 岗位名称 | 职位名称 |
 | 公司名称 | 公司全称 |
-| 薪资 | 薪资范围 |
+| 薪资 | 薪资范围（格式：`12-20 *12`） |
 | 工作地点 | 工作城市及区域 |
 | 经验要求 | 工作经验要求 |
 | 学历要求 | 学历要求 |
@@ -104,76 +112,148 @@ pip install selenium
 SE-Project-Alpha/
 ├── src/
 │   ├── knowledge_acquisition/         # 知识获取层
+│   │   ├── data_original/             # 原始数据输出目录
+│   │   │   └── zhaopin_positions_*.csv
 │   │   ├── zhaopin_stable.py         # 智联招聘爬虫主程序
 │   │   └── zhaopin_clean.py          # 数据清洗脚本
 │   └── knowledge_extraction/          # 知识处理层
 │       ├── zhaopin_extract.py        # 知识抽取：节点与关系CSV生成
-│       └── zhaopin_fusion.py          # 知识融合清洗：同义词、层级、路径
-├── data_original/                     # 原始数据输出目录
+│       ├── zhaopin_fusion.py          # 知识融合清洗：同义词、层级、路径
+│       └── zhaopin_position_relation.py   # 岗位晋升关系生成（可选）
 ├── data/                              # 清洗后与抽取结果目录
-│   └── fusion/                        # 知识融合清洗输出目录
+│   ├── data_extracted/                # 知识抽取输出目录
+│   │   ├── nodes_position.csv
+│   │   ├── nodes_skill.csv
+│   │   ├── nodes_city.csv
+│   │   ├── nodes_company.csv
+│   │   ├── rel_pos_skill.csv
+│   │   ├── rel_pos_city.csv
+│   │   └── rel_pos_company.csv
+│   ├── fusion/                        # 知识融合清洗输出目录
+│   │   ├── nodes_position.csv
+│   │   ├── nodes_skill.csv
+│   │   ├── nodes_city.csv
+│   │   ├── nodes_company.csv
+│   │   ├── rel_pos_skill.csv
+│   │   ├── rel_pos_city.csv
+│   │   ├── rel_pos_company.csv
+│   │   └── rel_pos_promotion.csv      # 岗位晋升关系（可选生成）
+│   └── zhaopin_cleaned.csv            # 清洗后的招聘数据
 └── README.md                          # 项目说明文档
 ```
 
 ## 知识融合清洗说明
 
-知识融合清洗基于 `nodes_position.csv`、`nodes_skill.csv`、`rel_pos_skill.csv`，对数据进行深度融合处理：
+知识融合清洗基于 `data/data_extracted/` 目录下的文件，对数据进行深度融合处理：
 
 ### 1. 同义词合并
-内置技能同义词映射表，将不同写法的技能名称统一为规范名称：
-- `前端开发` = `web前端` = `Web前端` = `前端`
-- `Java` = `java` = `JAVA` = `Java开发`
-- `Python` = `python` = `Python开发`
-- 详见脚本中的 `SKILL_SYNONYMS` 列表
+
+内置技能同义词映射表（共 96 条映射规则），将不同写法的技能名称统一为规范名称：
+
+| 类别 | 映射示例 |
+|------|----------|
+| 前端 | `web前端` → `前端开发`, `H5` → `HTML5`, `VUE` → `Vue` |
+| 后端 | `Java开发工程师` → `Java`, `C++开发` → `C++` |
+| 框架 | `SpringBoot` → `Spring Boot`, `Django` → `Django` |
+| 数据库 | `SqlServer` → `SQL Server`, `mysql` → `MySQL` |
+| 工具 | `K8S` → `Kubernetes`, `JS` → `Javascript` |
+
+详见脚本中的 `SKILL_SYNONYMS` 字典。
 
 ### 2. 重复岗位剔除
-通过「岗位名称 + 公司名称 + 城市」组合键进行去重，避免重复数据进入知识图谱。
+
+通过 `id:ID` 字段进行去重，保留第一条记录。同时自动清理关联关系表中失效的记录，确保数据一致性。
 
 ### 3. 无效技能过滤
-过滤以下类型的无效技能：
-- 经验要求（如"3-5年"、"经验不限"）
-- 学历要求（如"本科"、"大专"）
-- 薪资福利（如"面议"、"五险一金"）
-- 无意义词汇（如"相关"、"优先"、"熟悉"）
+
+过滤以下类型的无效/低价值技能词（共 45+ 个）：
+
+| 类别 | 示例 |
+|------|------|
+| 通用形容词 | 经验、熟悉、了解、掌握、精通、优先 |
+| 学历要求 | 大专、本科、硕士、博士 |
+| 薪资福利 | 面议、待遇、薪资 |
+| 团队能力 | 团队协作、沟通能力、学习能力 |
+| 其他 | IT、互联网、全栈开发 |
+
+详见脚本中的 `INVALID_SKILLS` 集合。
 
 ### 4. 层级结构标准化
-为每个岗位标注层级信息：
 
-| 层级编号 | 层级名称 | 示例 |
-|----------|----------|------|
-| 0 | 应届 | 应届生、实习生 |
-| 1 | 初级 | 初级Java开发工程师 |
-| 2 | 中级 | Java开发工程师 |
-| 3 | 高级 | 高级Java开发工程师 |
-| 4 | 资深 | 资深Java开发工程师 |
-| 5 | 管理/专家 | 技术经理、架构师、总监 |
+为每个岗位标注层级信息，层级顺序如下：
+
+| 层级代码 | 层级名称 | 匹配前缀 | 说明 |
+|----------|----------|----------|------|
+| intern | 实习/应届生 | 实习、应届 | 初级入门 |
+| junior | 初级 | 初级 | 初级工程师 |
+| assistant | 助理 | 助理 | 助理岗位 |
+| mid | 中级 | （默认） | 中级工程师 |
+| mid_senior | 中高级 | 中高级 | 中高级工程师 |
+| senior | 高级 | 高级、资深 | 高级工程师 |
+| lead | 负责人 | Lead、leader | 技术负责人 |
+| supervisor | 主管 | 主管 | 主管 |
+| expert | 专家 | 专家 | 专家 |
 
 ### 5. 歧义岗位区分
-为同名但不同行业的岗位添加行业标注：
-- `中级前端开发工程师[软件/IT服务]`
-- `中级前端开发工程师[通信运营商]`
+
+为同名但不同行业的岗位添加行业标注，例如：
+- `Java开发工程师(软件/IT服务)`
+- `Java开发工程师(工业自动化/机器人)`
 
 ### 6. 职业晋升路径
-根据预定义的晋升规则，自动生成岗位间的 `CAN_TRANSFER_TO` 关系：
 
-| 基础岗位 | 晋升路径 |
+根据预定义的层级顺序，自动为每个岗位计算晋升路径（下一、下两级）：
+
+| 当前层级 | 晋升路径 |
 |----------|----------|
-| Java开发工程师 | 初级 → 中级 → 高级 → 资深 → 技术经理 |
-| Python开发工程师 | 初级 → 中级 → 高级 → 资深 → 技术经理 |
-| 前端开发工程师 | 初级 → 中级 → 高级 → 资深 → 前端技术经理 |
-| 软件测试工程师 | 初级 → 中级 → 高级 → 资深 → 测试经理 |
-| 算法工程师 | 初级 → 中级 → 高级 → 资深 → 算法专家 |
+| intern | junior → assistant |
+| junior | assistant → mid |
+| assistant | mid → mid_senior |
+| mid | mid_senior → senior |
+| mid_senior | senior → lead |
+| senior | lead → supervisor |
+| lead | supervisor → expert |
+| supervisor | expert |
+| expert | （无） |
 
-### 知识抽取产物说明
+### 7. 岗位晋升关系（可选）
 
-本项目第3步输出的 CSV 文件采用 Neo4j Admin Import 格式表头，可直接导入图数据库：
+运行 `zhaopin_position_relation.py` 可生成岗位间的晋升关系表 `rel_pos_promotion.csv`，包含以下字段：
 
-| 文件名 | 抽取类型 | 说明 | 核心字段 |
+| 字段 | 说明 |
+|------|------|
+| :START_ID | 起始岗位ID（较低层级） |
+| :END_ID | 目标岗位ID（较高层级） |
+| :TYPE | 关系类型，固定为 `PROMOTES_TO` |
+| promotion_level | 晋升层级描述（如 `mid-> senior`） |
+
+## 知识图谱数据格式
+
+本项目输出的 CSV 文件采用 Neo4j Admin Import 格式，可直接导入图数据库：
+
+### 实体表
+
+| 文件名 | 实体类型 | 核心字段 |
+| :--- | :--- | :--- |
+| `nodes_position.csv` | Position | `id:ID`, `name_cn:label`, `level`, `base_position`, `promotion_path`, 薪资、经验、学历等属性 |
+| `nodes_skill.csv` | Skill | `id:ID`（技能名称） |
+| `nodes_city.csv` | City | `id:ID`（城市名称） |
+| `nodes_company.csv` | Company | `id:ID`（公司名称） |
+
+### 关系表
+
+| 文件名 | 关系类型 | 说明 | 核心字段 |
 | :--- | :--- | :--- | :--- |
-| `nodes_position.csv` | 实体/属性 | 岗位主表 | `id:ID`, `name_cn:label`, 薪资, 经验等属性 |
-| `nodes_skill.csv` | 实体 | 技能标签全量表 | `id:ID` (技能名) |
-| `nodes_city.csv` | 实体 | 城市全量表 | `id:ID` (城市名) |
-| `nodes_company.csv` | 实体 | 公司全量表 | `id:ID` (公司名) |
-| `rel_pos_skill.csv` | 关系 | 岗位需要的技能 | `:START_ID`(岗位), `:END_ID`(技能) |
-| `rel_pos_city.csv` | 关系 | 岗位所属城市 | `:START_ID`(岗位), `:END_ID`(城市) |
-| `rel_pos_company.csv` | 关系 | 岗位所属公司 | `:START_ID`(岗位), `:END_ID`(公司) |
+| `rel_pos_skill.csv` | REQUIRES_SKILL | 岗位需要的技能 | `:START_ID`(岗位), `:END_ID`(技能) |
+| `rel_pos_city.csv` | IN_CITY | 岗位所在城市 | `:START_ID`(岗位), `:END_ID`(城市) |
+| `rel_pos_company.csv` | POSTED_BY | 岗位所属公司 | `:START_ID`(岗位), `:END_ID`(公司) |
+| `rel_pos_promotion.csv` | PROMOTES_TO | 岗位晋升关系 | `:START_ID`(岗位), `:END_ID`(岗位), `promotion_level` |
+
+## 知识图谱模式
+
+```
+(Position)-[:REQUIRES_SKILL]->(Skill)
+(Position)-[:IN_CITY]->(City)
+(Position)-[:POSTED_BY]->(Company)
+(Position)-[:PROMOTES_TO]->(Position)
+```
