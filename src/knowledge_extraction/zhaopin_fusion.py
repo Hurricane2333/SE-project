@@ -4,7 +4,7 @@ import os
 
 # ==================== 配置 ====================
 INPUT_FILE = "../../data/zhaopin_cleaned.csv"
-OUTPUT_DIR = "../../data"
+OUTPUT_DIR = "../../data/data"
 
 # ==================== 1. 同义词映射 ====================
 # 技能同义词映射（被映射到标准技能）

@@ -158,13 +158,13 @@ def main() -> None:
     project_root = os.path.abspath(os.path.join(script_dir, "..", ".."))
 
     input_file = os.path.join(project_root, "data", "zhaopin_cleaned.csv")
-    out_positions = os.path.join(project_root, "data", "nodes_position.csv")
-    out_skills = os.path.join(project_root, "data", "nodes_skill.csv")
-    out_cities = os.path.join(project_root, "data", "nodes_city.csv")
-    out_companies = os.path.join(project_root, "data", "nodes_company.csv")
-    out_rel_skill = os.path.join(project_root, "data", "rel_pos_skill.csv")
-    out_rel_city = os.path.join(project_root, "data", "rel_pos_city.csv")
-    out_rel_company = os.path.join(project_root, "data", "rel_pos_company.csv")
+    out_positions = os.path.join(project_root, "data/data_extracted", "nodes_position.csv")
+    out_skills = os.path.join(project_root, "data/data_extracted", "nodes_skill.csv")
+    out_cities = os.path.join(project_root, "data/data_extracted", "nodes_city.csv")
+    out_companies = os.path.join(project_root, "data/data_extracted", "nodes_company.csv")
+    out_rel_skill = os.path.join(project_root, "data/data_extracted", "rel_pos_skill.csv")
+    out_rel_city = os.path.join(project_root, "data/data_extracted", "rel_pos_city.csv")
+    out_rel_company = os.path.join(project_root, "data/data_extracted", "rel_pos_company.csv")
 
     if not os.path.exists(input_file):
         raise FileNotFoundError(f"找不到清洗后的数据文件: {input_file}")
