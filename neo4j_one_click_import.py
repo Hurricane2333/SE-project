@@ -49,7 +49,6 @@ def docker_start(password: str) -> None:
         "docker", "run", "-d", "--name", DOCKER_CONTAINER_NAME,
         "-p", "7474:7474", "-p", "7687:7687",
         "-e", f"NEO4J_AUTH=neo4j/{password}",
-        "-e", "NEO4J_dbms_security_allow__csv__import__from__file__urls=true",
         "-v", f"{neo4j_data_dir}:/data",
         "-v", f"{neo4j_import_dir}:/var/lib/neo4j/import",
         NEO4J_IMAGE

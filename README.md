@@ -2,10 +2,11 @@
 
 ## 项目简介
 
-本项目是一个基于 Selenium 的智联招聘职位信息爬虫与知识图谱构建系统，用于批量采集技术岗位数据并进行知识抽取与融合，最终生成可导入 Neo4j 的图谱数据。
+本项目是一个基于智联招聘数据的知识图谱系统，包含数据采集、知识抽取、图数据库存储、前后端可视化展示及职位推荐等功能。
 
 ## 功能特点
 
+### 数据采集与知识图谱构建
 - 支持多关键词批量采集（C#、C++、Java、JavaScript、HTML5、Python等）
 - 自动过滤无技能标签的职位
 - 智能翻页策略（点击按钮 + URL构造）
@@ -14,18 +15,72 @@
 - **知识融合清洗**：同义词合并、无效技能过滤、重复岗位剔除、层级标准化、歧义区分、职业晋升路径生成
 - 数据输出为 CSV 格式（UTF-8-BOM编码，兼容Excel）
 
+### 后端服务
+- Spring Boot + Spring Data Neo4j 构建 REST API
+- 支持岗位、技能、城市、公司的 CRUD 操作
+- **职位推荐**：基于 Jaccard 相似度算法，匹配用户技能与岗位要求
+- **职业路径**：查看岗位的晋升关系
+- 忽略大小写搜索，支持多条件筛选
+
+### 前端展示
+- Vue 3 + Element Plus 构建单页应用
+- **职位推荐**：输入技能、城市、薪资，获取匹配的职位列表
+- **职业路径**：可视化展示岗位晋升关系
+- 展示已匹配技能和还需学习技能
+
 ## 技术栈
 
-- Python 3.x
-- Selenium
-- Edge WebDriver
-- pandas
+- **数据采集**：Python 3.x, Selenium, pandas
+- **图数据库**：Neo4j
+- **后端**：Java 17+, Spring Boot 3.x, Spring Data Neo4j
+- **前端**：Vue 3, Element Plus, Vite
 
 ## 安装依赖
 
+### 数据采集依赖
 ```bash
 pip install selenium pandas
 ```
+
+### 后端依赖
+需要安装 Java 17+ 和 Maven
+```bash
+cd backend
+mvn clean install
+```
+
+### 前端依赖
+需要安装 Node.js 16+
+```bash
+cd frontend
+npm install
+```
+
+## 快速开始
+
+### 1. 启动 Neo4j 并导入数据
+
+```powershell
+python neo4j_one_click_import.py
+```
+
+### 2. 启动后端服务
+
+```bash
+cd backend
+mvn spring-boot:run
+```
+
+后端服务将在 http://localhost:8080 启动
+
+### 3. 启动前端服务
+
+```bash
+cd frontend
+npm run dev
+```
+
+前端将在 http://localhost:5173 启动
 
 ## 使用说明
 
@@ -169,6 +224,59 @@ python .\neo4j_one_click_import.py --password mypassword
 
 导入后用于检查数据、抽查关系、统计 Top 技能/城市/公司、查看晋升关系等查询，见 [import.md](import.md)。
 
+## 后端 API 文档
+
+### 职位推荐
+```
+GET /api/positions/recommend?skills=Java&skills=Python&city=北京&minSalary=10&page=1&size=10
+```
+
+**参数：**
+- `skills`: 用户技能列表（必填）
+- `city`: 城市（可选）
+- `minSalary`: 最低薪资（可选）
+- `page`: 页码（默认 1）
+- `size`: 每页数量（默认 10）
+
+**返回：**
+```json
+{
+  "data": [
+    {
+      "position": { ... },
+      "matchScore": 0.85,
+      "matchedSkills": ["Java", "Python"],
+      "missingSkills": ["Spring Boot"]
+    }
+  ],
+  "total": 100
+}
+```
+
+### 职业路径
+```
+GET /api/positions/career-path?positionId=xxx
+```
+
+### 其他接口
+- `GET /api/positions/page`: 分页获取岗位
+- `GET /api/skills`: 获取所有技能
+- `GET /api/cities`: 获取所有城市
+- `GET /api/companies`: 获取所有公司
+
+## 前端功能
+
+### 职位推荐
+- 输入技能（支持多选和搜索）
+- 选择城市（支持搜索）
+- 输入最低薪资
+- 查看匹配结果，包含匹配度、已匹配技能、还需学习技能
+- 点击"查看详情"跳转到职位详情页
+
+### 职业路径
+- 选择岗位
+- 查看该岗位的晋升路径
+
 ## 数据字段
 
 | 字段 | 说明 |
@@ -198,36 +306,36 @@ python .\neo4j_one_click_import.py --password mypassword
 
 ```
 SE-Project-Alpha/
-├── src/
+├── backend/                           # Spring Boot 后端
+│   ├── src/main/java/com/example/kg/
+│   │   ├── controller/               # REST API 控制器
+│   │   ├── service/                  # 业务逻辑层
+│   │   ├── repository/               # 数据访问层
+│   │   ├── entity/                   # 实体类
+│   │   └── dto/                      # 数据传输对象
+│   └── pom.xml
+├── frontend/                          # Vue 3 前端
+│   ├── src/
+│   │   ├── components/               # 组件
+│   │   │   ├── JobRecommendation.vue  # 职位推荐
+│   │   │   └── CareerPath.vue        # 职业路径
+│   │   ├── App.vue
+│   │   └── main.js
+│   └── package.json
+├── src/                               # 知识获取与处理
 │   ├── knowledge_acquisition/         # 知识获取层
 │   │   ├── data_original/             # 原始数据输出目录
-│   │   │   └── zhaopin_positions_*.csv
 │   │   ├── zhaopin_stable.py         # 智联招聘爬虫主程序
 │   │   └── zhaopin_clean.py          # 数据清洗脚本
 │   └── knowledge_extraction/          # 知识处理层
-│       ├── zhaopin_extract.py        # 知识抽取：节点与关系CSV生成
-│       ├── zhaopin_fusion.py          # 知识融合清洗：同义词、层级、路径
-│       └── zhaopin_position_relation.py   # 岗位晋升关系生成（可选）
-├── data/                              # 清洗后与抽取结果目录
-│   ├── data_extracted/                # 知识抽取输出目录
-│   │   ├── nodes_position.csv
-│   │   ├── nodes_skill.csv
-│   │   ├── nodes_city.csv
-│   │   ├── nodes_company.csv
-│   │   ├── rel_pos_skill.csv
-│   │   ├── rel_pos_city.csv
-│   │   └── rel_pos_company.csv
-│   ├── fusion/                        # 知识融合清洗输出目录
-│   │   ├── nodes_position.csv
-│   │   ├── nodes_skill.csv
-│   │   ├── nodes_city.csv
-│   │   ├── nodes_company.csv
-│   │   ├── rel_pos_skill.csv
-│   │   ├── rel_pos_city.csv
-│   │   ├── rel_pos_company.csv
-│   │   └── rel_pos_promotion.csv      # 岗位晋升关系（可选生成）
-│   └── zhaopin_cleaned.csv            # 清洗后的招聘数据
-└── README.md                          # 项目说明文档
+│       ├── zhaopin_extract.py        # 知识抽取
+│       ├── zhaopin_fusion.py          # 知识融合清洗
+│       └── zhaopin_position_relation.py   # 岗位晋升关系生成
+├── data/                              # 数据目录
+│   ├── data_extracted/                # 知识抽取输出
+│   └── fusion/                        # 知识融合清洗输出
+├── neo4j_one_click_import.py          # Neo4j 一键导入脚本
+└── README.md
 ```
 
 ## 知识融合清洗说明

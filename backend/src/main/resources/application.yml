@@ -1,0 +1,30 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: knowledge-graph
+  neo4j:
+    uri: neo4j://localhost:7687
+    authentication:
+      username: neo4j
+      password: 11111111
+    config:
+      connection:
+        encryption: false
+  data:
+    neo4j:
+      database: neo4j
+      dbms.logs.query.deprecation.enabled: false
+# 日志配置
+logging:
+  level:
+    com.example.kg: DEBUG
+    org.springframework.data.neo4j: INFO
+
+# 管理端点配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info
