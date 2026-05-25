@@ -81,6 +81,73 @@ pip install selenium pandas
    - 功能：基于岗位层级信息，生成岗位间的晋升关系
    - 输出文件：`data/fusion/rel_pos_promotion.csv`
 
+## Neo4j（Docker）启动与一键导入
+
+本项目推荐使用 Docker 方式启动 Neo4j（无需 Neo4j Desktop），并使用脚本一键导入 `data/fusion/` 下的 4 个实体表 + 4 个关系表。
+
+### 1. 启动 Neo4j Docker
+
+前置条件：已安装并启动 Docker Desktop。
+
+在项目根目录执行：
+
+```powershell
+cd ..\se-project
+
+docker run --name neo4j-se -p 7474:7474 -p 7687:7687 `
+  -e NEO4J_AUTH=neo4j/11111111 `
+  -e NEO4J_dbms_security_allow__csv__import__from__file__urls=true `
+  -v "${PWD}\neo4j-data:/data" `
+  -v "${PWD}\neo4j-import:/var/lib/neo4j/import" `
+  neo4j:5
+```
+
+启动后访问 Neo4j Browser：
+- http://localhost:7474
+- 用户名：`neo4j`
+- 密码：与 `NEO4J_AUTH=neo4j/<密码>` 中 `<密码>` 一致（当前示例为 `11111111`）
+
+如果容器已创建，只需要启动：
+
+```powershell
+docker start neo4j-se
+```
+
+停止容器：
+
+```powershell
+docker stop neo4j-se
+```
+
+### 2. 准备导入文件（neo4j-import）
+
+Neo4j 的 `LOAD CSV file:///...` 只能读取容器 `import` 目录，因此需要把融合后的导入 CSV 放到项目根目录的 `neo4j-import/` 下，并保证文件名如下（8 个）：
+- `nodes_position.csv`
+- `nodes_skill.csv`
+- `nodes_city.csv`
+- `nodes_company.csv`
+- `rel_pos_skill.csv`
+- `rel_pos_city.csv`
+- `rel_pos_company.csv`
+- `rel_pos_promotion.csv`
+
+这些文件来自 `data/fusion/` 目录。
+
+### 3. 一键导入（建约束/索引 + 导入实体 + 导入关系）
+
+在项目根目录执行：
+
+```powershell
+cd C:\Users\15073\Desktop\se-project
+python .\neo4j_one_click_import.py
+```
+
+脚本会自动创建约束/索引（可重复执行），然后导入 `neo4j-import/` 下的 fusion 文件。
+
+### 4. 常用查询
+
+导入后用于检查数据、抽查关系、统计 Top 技能/城市/公司、查看晋升关系等查询，见 [import.md](file:///c:/Users/15073/Desktop/se-project/import.md)。
+
 ## 数据字段
 
 | 字段 | 说明 |
