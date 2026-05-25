@@ -74,7 +74,6 @@ def _statements_create_constraints() -> list[str]:
         "CREATE CONSTRAINT skill_id IF NOT EXISTS FOR (s:Skill) REQUIRE s.id IS UNIQUE;",  # 技能唯一键
         "CREATE CONSTRAINT city_id IF NOT EXISTS FOR (c:City) REQUIRE c.id IS UNIQUE;",  # 城市唯一键
         "CREATE CONSTRAINT company_id IF NOT EXISTS FOR (c:Company) REQUIRE c.id IS UNIQUE;",  # 公司唯一键
-        "CREATE CONSTRAINT role_key IF NOT EXISTS FOR (r:Role) REQUIRE r.key IS UNIQUE;",  # Role 唯一键（用于晋升关系）
         "CREATE INDEX position_base IF NOT EXISTS FOR (p:Position) ON (p.base_position);",  # 常用查询字段索引：基础岗位
         "CREATE INDEX position_level IF NOT EXISTS FOR (p:Position) ON (p.level);",  # 常用查询字段索引：层级
     ]  # 语句列表结束
@@ -104,6 +103,7 @@ CALL (row) {{
   WHERE pid IS NOT NULL AND pid <> ''
   MERGE (p:Position {{id: pid}})
   SET p.name_cn          = name_cn,
+      p.name             = name_cn,
       p.company_name     = nullIf(row.company_name, ''),
       p.salary_text      = nullIf(row.salary_text, ''),
       p.salary_min       = CASE WHEN row.salary_min IS NULL OR row.salary_min = '' THEN null ELSE toFloat(row.salary_min) END,
@@ -178,37 +178,6 @@ CALL (row) {{
 """.strip()
 
 
-def _statements_build_promotion_graph() -> list[str]:
-    return [  # 返回一组“构建晋升关系图”的 Cypher 语句（分三步更清晰）
-        """
-MATCH (p:Position)
-WHERE p.base_position IS NOT NULL AND p.base_position <> ''
-  AND p.level IS NOT NULL AND p.level <> ''
-MERGE (r:Role {key: p.base_position + '|' + p.level})
-ON CREATE SET r.base_position = p.base_position, r.level = p.level;
-""".strip(),
-        """
-MATCH (p:Position)
-WHERE p.base_position IS NOT NULL AND p.base_position <> ''
-  AND p.level IS NOT NULL AND p.level <> ''
-MATCH (r:Role {key: p.base_position + '|' + p.level})
-MERGE (p)-[:INSTANCE_OF]->(r);
-""".strip(),
-        """
-MATCH (p:Position)
-WHERE p.base_position IS NOT NULL AND p.base_position <> ''
-  AND p.level IS NOT NULL AND p.level <> ''
-MATCH (from:Role {key: p.base_position + '|' + p.level})
-UNWIND coalesce(p.promotion_levels, []) AS nl
-WITH p, from, nl
-WHERE nl IS NOT NULL AND nl <> ''
-MERGE (to:Role {key: p.base_position + '|' + nl})
-ON CREATE SET to.base_position = p.base_position, to.level = nl
-MERGE (from)-[:NEXT_LEVEL]->(to);
-""".strip(),
-    ]  # 晋升相关语句列表结束
-
-
 def main() -> int:
     parser = argparse.ArgumentParser()  # 创建命令行参数解析器
     parser.add_argument("--uri", default=os.getenv("NEO4J_URI", "http://localhost:7474"))  # Neo4j HTTP 地址
@@ -218,7 +187,6 @@ def main() -> int:
     parser.add_argument("--timeout-sec", type=int, default=int(os.getenv("NEO4J_TIMEOUT_SEC", "600")))  # HTTP 请求超时
     parser.add_argument("--constraints-only", action="store_true")  # 只创建约束/索引，不导入数据
     parser.add_argument("--import-only", action="store_true")  # 只导入数据，不创建约束/索引
-    parser.add_argument("--with-promotion", action="store_true")  # 是否额外生成晋升图（Role/NEXT_LEVEL，基于 promotion_path）
     parser.add_argument("--positions-csv", default="nodes_position.csv")  # 岗位节点 CSV 文件名（在 import 目录下）
     parser.add_argument("--skills-csv", default="nodes_skill.csv")  # 技能节点 CSV 文件名
     parser.add_argument("--cities-csv", default="nodes_city.csv")  # 城市节点 CSV 文件名
@@ -260,9 +228,6 @@ def main() -> int:
         exec_stmt(_statement_import_rel_pos_city(args.rel_city_csv))  # 导入岗位-城市关系（同时会 MERGE 出 City 节点）
         exec_stmt(_statement_import_rel_pos_company(args.rel_company_csv))  # 导入岗位-公司关系（同时会 MERGE 出 Company 节点）
         exec_stmt(_statement_import_rel_pos_promotion(args.rel_promotion_csv))  # 导入岗位-岗位晋升关系（PROMOTES_TO）
-        if args.with_promotion:  # 如果开启晋升图构建
-            for stmt in _statements_build_promotion_graph():  # 逐条执行晋升相关 Cypher
-                exec_stmt(stmt)  # 执行该语句
 
         summary = run_cypher(  # 导入完成后做一个最小验收：统计 Position 数量
             base_http_url=args.uri,  # Neo4j HTTP 地址
