@@ -2,11 +2,132 @@ import argparse  # 解析命令行参数（比如 Neo4j 地址、是否只建约
 import base64  # 用于把 "用户名:密码" 编码成 Basic Auth 需要的 base64 字符串
 import json  # 用于构造/解析 Neo4j HTTP 接口的 JSON 请求/响应
 import os  # 读取环境变量、处理一些运行参数的默认值
+import shutil  # 用于复制文件
+import subprocess  # 用于执行 docker 命令
 import sys  # 向 stderr 输出错误信息、设置进程退出码
+import time  # 用于等待
 import urllib.error  # 捕获 HTTP 请求的错误（比如 401/404）
 import urllib.request  # 使用标准库发 HTTP 请求（不依赖 requests）
 
 DEFAULT_NEO4J_PASSWORD = "11111111"  # 如果你不想每次手动传密码，可以在这里改成你 docker 启动时设置的密码
+DOCKER_CONTAINER_NAME = "neo4j-se"  # Docker 容器名称
+NEO4J_IMAGE = "neo4j:5"  # Neo4j Docker 镜像
+
+
+def _run_docker_command(args: list[str], check: bool = True) -> subprocess.CompletedProcess:
+    """执行 docker 命令的封装"""
+    return subprocess.run(args, capture_output=True, text=True, check=check)
+
+
+def docker_start(password: str) -> None:
+    """启动 Neo4j Docker 容器（如果容器已存在则先删除再重建）"""
+    # 检查容器是否已存在
+    result = _run_docker_command(
+        ["docker", "ps", "-a", "--filter", f"name={DOCKER_CONTAINER_NAME}", "--format", "{{.Names}}"],
+        check=False
+    )
+    container_exists = DOCKER_CONTAINER_NAME in result.stdout
+
+    if container_exists:
+        # 停止并删除已存在的容器
+        print(f"容器 '{DOCKER_CONTAINER_NAME}' 已存在，正在停止并删除...")
+        _run_docker_command(["docker", "stop", DOCKER_CONTAINER_NAME], check=False)
+        _run_docker_command(["docker", "rm", DOCKER_CONTAINER_NAME], check=False)
+        print(f"容器 '{DOCKER_CONTAINER_NAME}' 已删除。")
+
+    # 创建并启动新容器
+    project_root = os.path.abspath(os.path.dirname(__file__))
+    neo4j_data_dir = os.path.join(project_root, "neo4j-data")
+    neo4j_import_dir = os.path.join(project_root, "neo4j-import")
+
+    # 创建必要的目录
+    os.makedirs(neo4j_data_dir, exist_ok=True)
+    os.makedirs(neo4j_import_dir, exist_ok=True)
+
+    print(f"创建并启动 Neo4j 容器 '{DOCKER_CONTAINER_NAME}'...")
+    _run_docker_command([
+        "docker", "run", "-d", "--name", DOCKER_CONTAINER_NAME,
+        "-p", "7474:7474", "-p", "7687:7687",
+        "-e", f"NEO4J_AUTH=neo4j/{password}",
+        "-e", "NEO4J_dbms_security_allow__csv__import__from__file__urls=true",
+        "-v", f"{neo4j_data_dir}:/data",
+        "-v", f"{neo4j_import_dir}:/var/lib/neo4j/import",
+        NEO4J_IMAGE
+    ])
+    print(f"容器 '{DOCKER_CONTAINER_NAME}' 创建并启动成功！")
+    print(f"访问 Neo4j Browser: http://localhost:7474")
+    print(f"用户名: neo4j, 密码: {password}")
+
+
+def docker_stop() -> None:
+    """停止 Neo4j Docker 容器"""
+    print(f"停止容器 '{DOCKER_CONTAINER_NAME}'...")
+    _run_docker_command(["docker", "stop", DOCKER_CONTAINER_NAME], check=False)
+    print(f"容器 '{DOCKER_CONTAINER_NAME}' 已停止。")
+
+
+def docker_restart(password: str) -> None:
+    """重启 Neo4j Docker 容器"""
+    docker_stop()
+    docker_start(password)
+
+
+def docker_status() -> bool:
+    """检查 Neo4j Docker 容器是否在运行，返回 True 表示正在运行"""
+    result = _run_docker_command(
+        ["docker", "ps", "--filter", f"name={DOCKER_CONTAINER_NAME}", "--format", "{{.Names}}"],
+        check=False
+    )
+    return DOCKER_CONTAINER_NAME in result.stdout
+
+
+def copy_fusion_files() -> None:
+    """将 data/fusion 目录下的所有文件复制到 neo4j-import 目录"""
+    project_root = os.path.abspath(os.path.dirname(__file__))
+    source_dir = os.path.join(project_root, "data", "fusion")
+    target_dir = os.path.join(project_root, "neo4j-import")
+
+    if not os.path.exists(source_dir):
+        print(f"错误：源目录 '{source_dir}' 不存在！", file=sys.stderr)
+        raise FileNotFoundError(f"源目录 '{source_dir}' 不存在")
+
+    os.makedirs(target_dir, exist_ok=True)
+
+    print(f"正在复制文件从 '{source_dir}' 到 '{target_dir}'...")
+    copied_count = 0
+    for filename in os.listdir(source_dir):
+        source_file = os.path.join(source_dir, filename)
+        target_file = os.path.join(target_dir, filename)
+        if os.path.isfile(source_file):
+            shutil.copy2(source_file, target_file)
+            print(f"  复制: {filename}")
+            copied_count += 1
+    print(f"完成！共复制 {copied_count} 个文件")
+
+
+def wait_for_neo4j(uri: str, user: str, password: str, timeout_sec: int = 120) -> bool:
+    """等待 Neo4j 服务启动完成，返回 True 表示启动成功"""
+    print("等待 Neo4j 服务启动...")
+    start_time = time.time()
+    
+    while time.time() - start_time < timeout_sec:
+        try:
+            run_cypher(
+                base_http_url=uri,
+                database="neo4j",
+                user=user,
+                password=password,
+                statement="RETURN 1",
+                timeout_sec=10
+            )
+            print("Neo4j 服务启动成功！")
+            return True
+        except Exception as e:
+            print(f"等待中... ({int(time.time() - start_time)}s)")
+            time.sleep(5)
+    
+    print(f"错误：Neo4j 服务在 {timeout_sec} 秒内未启动成功", file=sys.stderr)
+    return False
 
 
 def _basic_auth_header(user: str, password: str) -> str:
@@ -179,7 +300,7 @@ CALL (row) {{
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()  # 创建命令行参数解析器
+    parser = argparse.ArgumentParser(description="Neo4j 一键导入脚本，支持 Docker 启动和数据导入")  # 创建命令行参数解析器
     parser.add_argument("--uri", default=os.getenv("NEO4J_URI", "http://localhost:7474"))  # Neo4j HTTP 地址
     parser.add_argument("--database", default=os.getenv("NEO4J_DATABASE", "neo4j"))  # 目标数据库名（Neo4j 5 默认 neo4j）
     parser.add_argument("--user", default=os.getenv("NEO4J_USER", "neo4j"))  # Neo4j 用户名
@@ -187,6 +308,7 @@ def main() -> int:
     parser.add_argument("--timeout-sec", type=int, default=int(os.getenv("NEO4J_TIMEOUT_SEC", "600")))  # HTTP 请求超时
     parser.add_argument("--constraints-only", action="store_true")  # 只创建约束/索引，不导入数据
     parser.add_argument("--import-only", action="store_true")  # 只导入数据，不创建约束/索引
+    parser.add_argument("--skip-docker", action="store_true", help="跳过 Docker 操作（假设 Neo4j 已运行）")
     parser.add_argument("--positions-csv", default="nodes_position.csv")  # 岗位节点 CSV 文件名（在 import 目录下）
     parser.add_argument("--skills-csv", default="nodes_skill.csv")  # 技能节点 CSV 文件名
     parser.add_argument("--cities-csv", default="nodes_city.csv")  # 城市节点 CSV 文件名
@@ -195,11 +317,66 @@ def main() -> int:
     parser.add_argument("--rel-city-csv", default="rel_pos_city.csv")  # 岗位-城市关系 CSV 文件名
     parser.add_argument("--rel-company-csv", default="rel_pos_company.csv")  # 岗位-公司关系 CSV 文件名
     parser.add_argument("--rel-promotion-csv", default="rel_pos_promotion.csv")  # 岗位-岗位晋升关系 CSV 文件名
+    # Docker 相关参数
+    parser.add_argument("--docker-start", action="store_true", help="启动 Neo4j Docker 容器（容器不存在则创建）")
+    parser.add_argument("--docker-stop", action="store_true", help="停止 Neo4j Docker 容器")
+    parser.add_argument("--docker-restart", action="store_true", help="重启 Neo4j Docker 容器")
+    parser.add_argument("--docker-status", action="store_true", help="查看 Neo4j Docker 容器状态")
     args = parser.parse_args()  # 真正解析命令行参数，得到 args 对象
 
     if not args.password:  # 密码必填：不然 Neo4j 会返回 401
         print("Missing Neo4j password. Set NEO4J_PASSWORD or pass --password.", file=sys.stderr)  # 输出错误到 stderr
         return 2  # 用非 0 退出码表示失败
+
+    # 检查是否是"一键模式"（没有指定任何特殊操作参数）
+    has_special_action = any([
+        args.docker_status, args.docker_stop, args.docker_start, 
+        args.docker_restart, args.constraints_only, args.import_only, args.skip_docker
+    ])
+
+    # 如果是一键模式，执行完整流程
+    if not has_special_action:
+        print("=" * 60)
+        print(" Neo4j 一键导入脚本 - 完整流程模式")
+        print("=" * 60)
+        
+        # 步骤1: 复制 fusion 文件
+        try:
+            copy_fusion_files()
+        except FileNotFoundError as e:
+            print(f"错误：{e}", file=sys.stderr)
+            return 1
+        
+        # 步骤2: 重建 Docker 容器
+        docker_start(args.password)
+        
+        # 步骤3: 等待 Neo4j 启动
+        if not wait_for_neo4j(args.uri, args.user, args.password):
+            return 1
+        
+        print("=" * 60)
+        print("开始导入数据...")
+        print("=" * 60)
+
+    # 处理独立的 Docker 相关操作（这些操作优先执行，不执行数据导入）
+    if args.docker_status:
+        if docker_status():
+            print(f"容器 '{DOCKER_CONTAINER_NAME}' 正在运行。")
+        else:
+            print(f"容器 '{DOCKER_CONTAINER_NAME}' 未在运行。")
+        return 0
+
+    if args.docker_stop:
+        docker_stop()
+        return 0
+
+    if args.docker_start:
+        docker_start(args.password)
+        return 0
+
+    if args.docker_restart:
+        docker_restart(args.password)
+        return 0
 
     if args.constraints_only and args.import_only:  # 两个互斥参数不能同时指定
         print("Choose at most one of --constraints-only / --import-only.", file=sys.stderr)  # 告诉用户正确用法

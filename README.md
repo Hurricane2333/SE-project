@@ -85,68 +85,89 @@ pip install selenium pandas
 
 本项目推荐使用 Docker 方式启动 Neo4j（无需 Neo4j Desktop），并使用脚本一键导入 `data/fusion/` 下的 4 个实体表 + 4 个关系表。
 
-### 1. 启动 Neo4j Docker
+### 1. 使用脚本一键导入
 
-前置条件：已安装并启动 Docker Desktop。
-
-在项目根目录执行：
-
-```powershell
-cd ..\se-project
-
-docker run --name neo4j-se -p 7474:7474 -p 7687:7687 `
-  -e NEO4J_AUTH=neo4j/11111111 `
-  -e NEO4J_dbms_security_allow__csv__import__from__file__urls=true `
-  -v "${PWD}\neo4j-data:/data" `
-  -v "${PWD}\neo4j-import:/var/lib/neo4j/import" `
-  neo4j:5
-```
-
-启动后访问 Neo4j Browser：
-- http://localhost:7474
-- 用户名：`neo4j`
-- 密码：与 `NEO4J_AUTH=neo4j/<密码>` 中 `<密码>` 一致（当前示例为 `11111111`）
-
-如果容器已创建，只需要启动：
-
-```powershell
-docker start neo4j-se
-```
-
-停止容器：
-
-```powershell
-docker stop neo4j-se
-```
-
-### 2. 准备导入文件（neo4j-import）
-
-Neo4j 的 `LOAD CSV file:///...` 只能读取容器 `import` 目录，因此需要把融合后的导入 CSV 放到项目根目录的 `neo4j-import/` 下，并保证文件名如下（8 个）：
-- `nodes_position.csv`
-- `nodes_skill.csv`
-- `nodes_city.csv`
-- `nodes_company.csv`
-- `rel_pos_skill.csv`
-- `rel_pos_city.csv`
-- `rel_pos_company.csv`
-- `rel_pos_promotion.csv`
-
-这些文件来自 `data/fusion/` 目录。
-
-### 3. 一键导入（建约束/索引 + 导入实体 + 导入关系）
-
-在项目根目录执行：
+**直接运行脚本即可完成所有操作**，无需手动执行多个步骤：
 
 ```powershell
 cd C:\Users\15073\Desktop\se-project
 python .\neo4j_one_click_import.py
 ```
 
-脚本会自动创建约束/索引（可重复执行），然后导入 `neo4j-import/` 下的 fusion 文件。
+启动后访问 Neo4j Browser：
+- http://localhost:7474
+- 用户名：`neo4j`
+- 密码：`11111111`（默认）
 
-### 4. 常用查询
+**脚本会自动执行以下步骤**：
 
-导入后用于检查数据、抽查关系、统计 Top 技能/城市/公司、查看晋升关系等查询，见 [import.md](file:///c:/Users/15073/Desktop/se-project/import.md)。
+1. **复制数据文件**：将 `data/fusion/` 下的所有 CSV 文件复制到 `neo4j-import/` 目录
+2. **重建 Docker 容器**：如果容器已存在，先停止并删除，然后创建新容器
+3. **等待 Neo4j 启动**：自动检测 Neo4j 服务是否就绪
+4. **导入数据**：创建约束/索引并导入所有实体和关系
+
+**执行示例输出**：
+
+```
+============================================================
+ Neo4j 一键导入脚本 - 完整流程模式
+============================================================
+正在复制文件从 '.../data/fusion' 到 '.../neo4j-import'...
+  复制: nodes_city.csv
+  复制: nodes_company.csv
+  ...
+完成！共复制 8 个文件
+容器 'neo4j-se' 已存在，正在停止并删除...
+容器 'neo4j-se' 已删除。
+创建并启动 Neo4j 容器 'neo4j-se'...
+容器 'neo4j-se' 创建并启动成功！
+等待 Neo4j 服务启动...
+等待中... (0s)
+等待中... (5s)
+等待中... (10s)
+Neo4j 服务启动成功！
+============================================================
+开始导入数据...
+============================================================
+Imported. Position count: 4268
+```
+
+**脚本完整参数说明**：
+
+| 参数 | 说明 |
+|------|------|
+| `--docker-start` | 仅启动 Neo4j Docker 容器（已存在则先删除重建） |
+| `--docker-stop` | 仅停止 Neo4j Docker 容器 |
+| `--docker-restart` | 仅重启 Neo4j Docker 容器 |
+| `--docker-status` | 查看容器运行状态 |
+| `--constraints-only` | 只创建约束/索引，不导入数据 |
+| `--import-only` | 只导入数据，不创建约束/索引 |
+| `--skip-docker` | 跳过 Docker 操作（假设 Neo4j 已运行） |
+| `--password <pwd>` | 指定 Neo4j 密码（默认：11111111） |
+| `--uri <url>` | 指定 Neo4j HTTP 地址（默认：http://localhost:7474） |
+
+**其他常用操作示例**：
+
+```powershell
+# 仅启动容器（不导入数据）
+python .\neo4j_one_click_import.py --docker-start
+
+# 仅停止容器
+python .\neo4j_one_click_import.py --docker-stop
+
+# 查看容器状态
+python .\neo4j_one_click_import.py --docker-status
+
+# 跳过 Docker 操作，仅导入数据（假设 Neo4j 已运行）
+python .\neo4j_one_click_import.py --skip-docker
+
+# 指定自定义密码
+python .\neo4j_one_click_import.py --password mypassword
+```
+
+### 2. 常用查询
+
+导入后用于检查数据、抽查关系、统计 Top 技能/城市/公司、查看晋升关系等查询，见 [import.md](import.md)。
 
 ## 数据字段
 
