@@ -9,18 +9,29 @@ import time  # 用于等待
 import urllib.error  # 捕获 HTTP 请求的错误（比如 401/404）
 import urllib.request  # 使用标准库发 HTTP 请求（不依赖 requests）
 
+"""
+这个脚本解决两件事（对应你负责的“图数据库落地”）：
+1) 把 data/fusion/ 产出的 4 个实体表 + 4 个关系表，导入到 Neo4j（含约束/索引）；
+2) 尽量做成“一键模式”：自动复制 fusion 文件 -> 重建并启动 Neo4j Docker -> 等待服务就绪 -> 执行导入 -> 打印导入结果。
+
+你使用时的心智模型（从宏观到微观）：
+- 输入：项目根目录 data/fusion/*.csv（融合后的最终导入数据）
+- 中间：复制到 neo4j-import/（Neo4j 容器的 import 目录挂载点）
+- 输出：Neo4j 图里出现 Position/Skill/City/Company 四类节点，以及 REQUIRES/LOCATED_IN/OFFERED_BY/PROMOTES_TO 四类关系
+"""
+
 DEFAULT_NEO4J_PASSWORD = "11111111"  # 如果你不想每次手动传密码，可以在这里改成你 docker 启动时设置的密码
 DOCKER_CONTAINER_NAME = "neo4j-se"  # Docker 容器名称
 NEO4J_IMAGE = "neo4j:5"  # Neo4j Docker 镜像
 
 
 def _run_docker_command(args: list[str], check: bool = True) -> subprocess.CompletedProcess:
-    """执行 docker 命令的封装"""
+    """执行 docker 命令的封装（统一 capture 输出，便于排错）。"""
     return subprocess.run(args, capture_output=True, text=True, check=check)
 
 
 def docker_start(password: str) -> None:
-    """启动 Neo4j Docker 容器（如果容器已存在则先删除再重建）"""
+    """启动 Neo4j Docker 容器（为了保证“空库验证”，这里策略是：存在就删，删完重建）。"""
     # 检查容器是否已存在
     result = _run_docker_command(
         ["docker", "ps", "-a", "--filter", f"name={DOCKER_CONTAINER_NAME}", "--format", "{{.Names}}"],
@@ -49,6 +60,7 @@ def docker_start(password: str) -> None:
         "docker", "run", "-d", "--name", DOCKER_CONTAINER_NAME,
         "-p", "7474:7474", "-p", "7687:7687",
         "-e", f"NEO4J_AUTH=neo4j/{password}",
+        "-e", "NEO4J_dbms_security_allow__csv__import__from__file__urls=true",
         "-v", f"{neo4j_data_dir}:/data",
         "-v", f"{neo4j_import_dir}:/var/lib/neo4j/import",
         NEO4J_IMAGE
@@ -81,7 +93,7 @@ def docker_status() -> bool:
 
 
 def copy_fusion_files() -> None:
-    """将 data/fusion 目录下的所有文件复制到 neo4j-import 目录"""
+    """将 data/fusion 目录下的导入 CSV 复制到 neo4j-import（对应 Neo4j 容器的 import 目录）。"""
     project_root = os.path.abspath(os.path.dirname(__file__))
     source_dir = os.path.join(project_root, "data", "fusion")
     target_dir = os.path.join(project_root, "neo4j-import")
@@ -144,6 +156,7 @@ def run_cypher(
     parameters: dict | None = None,
     timeout_sec: int = 600,
 ) -> dict:
+    # 这一段做的事情：通过 Neo4j 的 HTTP API（/db/<db>/tx/commit）发送一条 Cypher，并解析返回的 JSON。
     base = base_http_url.rstrip("/")  # 统一把末尾的 "/" 去掉，避免拼 URL 时出现双斜杠
     url = f"{base}/db/{database}/tx/commit"  # Neo4j HTTP 事务提交接口（一次提交一组 Cypher）
     body = {  # 按 Neo4j HTTP API 的格式构造请求体
@@ -189,6 +202,9 @@ def run_cypher(
 
 
 def _statements_create_constraints() -> list[str]:
+    # 约束/索引的目的：
+    # - 唯一约束：避免重复节点（同一个 id 被导入多次）
+    # - 索引：提升常见查询（比如按 base_position、level 搜索）
     return [  # 返回一组“建约束/索引”的 Cypher 语句（IF NOT EXISTS 保证可重复执行）
         "CREATE CONSTRAINT position_id IF NOT EXISTS FOR (p:Position) REQUIRE p.id IS UNIQUE;",  # 岗位唯一键
         "CREATE CONSTRAINT skill_id IF NOT EXISTS FOR (s:Skill) REQUIRE s.id IS UNIQUE;",  # 技能唯一键
@@ -327,7 +343,7 @@ def main() -> int:
         print("Missing Neo4j password. Set NEO4J_PASSWORD or pass --password.", file=sys.stderr)  # 输出错误到 stderr
         return 2  # 用非 0 退出码表示失败
 
-    # 检查是否是"一键模式"（没有指定任何特殊操作参数）
+    # 一键模式判定：如果你什么参数都不加，脚本就按“复制 -> 重建 docker -> 等待 -> 导入”完整跑一遍。
     has_special_action = any([
         args.docker_status, args.docker_stop, args.docker_start, 
         args.docker_restart, args.constraints_only, args.import_only, args.skip_docker
@@ -339,17 +355,17 @@ def main() -> int:
         print(" Neo4j 一键导入脚本 - 完整流程模式")
         print("=" * 60)
         
-        # 步骤1: 复制 fusion 文件
+        # Step A：把 data/fusion/ 下的 CSV 拷贝到 neo4j-import/（Neo4j 容器只能从 import 目录读 file:///）
         try:
             copy_fusion_files()
         except FileNotFoundError as e:
             print(f"错误：{e}", file=sys.stderr)
             return 1
         
-        # 步骤2: 重建 Docker 容器
+        # Step B：重建并启动 Neo4j Docker（保证你每次验证都是“空库 + 全新导入”）
         docker_start(args.password)
         
-        # 步骤3: 等待 Neo4j 启动
+        # Step C：等待 Neo4j 服务对外可用（避免导入时连接失败）
         if not wait_for_neo4j(args.uri, args.user, args.password):
             return 1
         
