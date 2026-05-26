@@ -445,16 +445,55 @@ def resolve_ambiguity(df_position, df_rel_skill, df_rel_city, df_rel_company):
     position_counts = df_position['name_cn:label'].value_counts()
     ambiguous = position_counts[position_counts > 1].index.tolist()
     
-    # 为同名岗位添加行业区分
+    # 为同名岗位添加区分标识（公司+城市+ID）
     def disambiguate(row):
         pos_name = row['name_cn:label']
         if pos_name in ambiguous:
-            industry = row.get('company_industry', '')
-            if pd.notna(industry) and str(industry).strip():
-                return f"{pos_name}({industry})"
+            company = row.get('company_name', '')
+            city = row.get('city', '')
+            pos_id = row.get('id:ID', '')
+            
+            # 组合公司和城市进行区分
+            parts = []
+            if pd.notna(company) and str(company).strip():
+                company_short = str(company)[:8]  # 取公司名前8个字符
+                parts.append(company_short)
+            if pd.notna(city) and str(city).strip():
+                parts.append(city)
+            
+            # 如果公司+城市仍不能区分，添加ID后缀
+            if parts:
+                suffix = '_'.join(parts)
+            else:
+                suffix = str(pos_id)[-6:] if pd.notna(pos_id) else ''
+            
+            return f"{pos_name}[{suffix}]"
+        
         return pos_name
     
     df_position['name_cn:label'] = df_position.apply(disambiguate, axis=1)
+    
+    # 检查是否还有重复，如果有则添加唯一ID后缀
+    position_counts = df_position['name_cn:label'].value_counts()
+    still_ambiguous = position_counts[position_counts > 1].index.tolist()
+    
+    if still_ambiguous:
+        print(f"   仍有 {len(still_ambiguous)} 组重复，添加唯一ID...")
+        # 创建计数器
+        counter = {}
+        
+        def add_unique_id(row):
+            pos_name = row['name_cn:label']
+            if pos_name in still_ambiguous:
+                if pos_name not in counter:
+                    counter[pos_name] = 1
+                else:
+                    counter[pos_name] += 1
+                # 在现有的后缀后面添加数字
+                return f"{pos_name}_{counter[pos_name]}"
+            return pos_name
+        
+        df_position['name_cn:label'] = df_position.apply(add_unique_id, axis=1)
     
     disambiguated = len(df_position[df_position['name_cn:label'].isin(ambiguous)])
     print(f"   消歧处理: {disambiguated} 条岗位")
