@@ -175,7 +175,46 @@ def normalize_skill(skill):
     skill = str(skill).strip()
     if not skill:
         return None
+    
+    # 移除括号内容
     skill = re.sub(r'[（(].*?[）)]', '', skill).strip()
+    
+    # 处理重复字符（如 C#C# -> C#）
+    skill = re.sub(r'([A-Za-z#\+]+)\1+', r'\1', skill)
+    
+    # 全角转半角（注意：全角加号是 '＋'，半角是 '+'）
+    skill = skill.replace('＋', '+')
+    
+    # 处理 C＋＋ -> C++（全角转半角后可能变成 C++ 或 C+）
+    # 检查并修复单加号问题
+    skill = re.sub(r'C\+(?=[^+])', 'C++', skill)
+    skill = re.sub(r'C\+\+\+', 'C++', skill)
+    
+    # 常见拼写错误纠正
+    skill_fixes = {
+        'DOCKE': 'Docker',
+        'DOBBO': 'Dubbo',
+        'BLUETOTH': 'BLUETOOTH',
+        'Botstrap': 'Bootstrap',
+        'CPCHECK': 'CPPCHECK',
+        'CYPRES': 'CYPRESS',
+        'CS3': 'CSS3',
+        'c端': 'C端',
+        'Bost': 'Boost',
+    }
+    if skill in skill_fixes:
+        skill = skill_fixes[skill]
+    
+    # 处理包含错误拼写的组合词
+    skill = skill.replace('BLUETOTH协议', 'BLUETOOTH协议')
+    
+    # 处理 CSS3/JAVASCRIPT 这类组合
+    if 'CS3/JAVASCRIPT' in skill:
+        skill = skill.replace('CS3/JAVASCRIPT', 'CSS3/JAVASCRIPT')
+    
+    # 处理 C+ 问题（单独的 C+ 或在组合中）
+    skill = re.sub(r'\bC\+\b(?!\+)', 'C++', skill)
+    skill = re.sub(r'C/C\+(?!\+)', 'C/C++', skill)
     
     # 先检查精确匹配
     if skill in SKILL_SYNONYMS:
@@ -216,6 +255,35 @@ def normalize_position_name(name):
     name = str(name).strip()
     if not name:
         return None
+    
+    # 全角转半角
+    name = name.replace('＋', '+')
+    
+    # 标准化技术栈名称的大小写
+    tech_stack_patterns = [
+        (r'\bjava\b', 'Java'),
+        (r'\bJAVA\b', 'Java'),
+        (r'\bjavascript\b', 'JavaScript'),
+        (r'\bJAVASCRIPT\b', 'JavaScript'),
+        (r'\bc\+\+\b', 'C++'),
+        (r'\bC\+\+\b', 'C++'),
+        (r'\bc#\b', 'C#'),
+        (r'\bC#\b', 'C#'),
+        (r'\bpython\b', 'Python'),
+        (r'\bPYTHON\b', 'Python'),
+        (r'\bhtml\b', 'HTML'),
+        (r'\bHTML\b', 'HTML'),
+        (r'\bcss\b', 'CSS'),
+        (r'\bCSS\b', 'CSS'),
+        (r'\bvue\b', 'Vue'),
+        (r'\bVUE\b', 'Vue'),
+        (r'\breact\b', 'React'),
+        (r'\bREACT\b', 'React'),
+    ]
+    
+    for pattern, replacement in tech_stack_patterns:
+        name = re.sub(pattern, replacement, name, flags=re.IGNORECASE)
+    
     name = re.sub(r'[（(].*?[）)]', '', name).strip()
     name = re.sub(r'[/\\\-–—]+.*$', '', name).strip()
     return POSITION_SYNONYMS.get(name, name)

@@ -14,7 +14,7 @@
 3D建模
 3D相机
 3D
-3GPP
+3GP
 4G
 8位单片机
 ABP NEXT
@@ -63,9 +63,9 @@ APACHE
 API
 API接口对接
 API接口
-APP
-APP前端
-APP测试
+AP
+AP前端
+AP测试
 APS
 AR
 ArcGIS
@@ -97,16 +97,16 @@ BUG修复
 B端系统
 C#
 C# / HALCON
-C#C#
 C#、.NET
 C#、自动化测试
 C#代码
 C#语言
 C#软件
-C++
+C+
 C++ 嵌入式
 C++11
 C++应用程序
+C++
 C++开发优化
 C++性能优化
 C++核心模块
@@ -128,9 +128,9 @@ CAN
 Canvas
 Carmaker
 CATIA
-CATIA软件CAA二次
+CATIA软件CA二次
 CBCT
-CCD
+CD
 CDC
 CEPH
 Ceres
@@ -143,11 +143,12 @@ CLIP
 CLOUD
 CLOUD、MYBATIS
 Cmake
-CNN
-COCOS
+CN
+COS
 CPPCHECK
 CREO
 CRM
+CS
 CSS
 CSS3/JAVASCRIPT
 CT
@@ -155,28 +156,25 @@ CT算法重建
 CUDA
 CV
 CYPRESS
-c端
+C端
 C端项目
 C端高并发
 C语言
-C＋＋
 D365
-DDD
-DEEPSEEK
-DevExpress
+DEPSEK
+DevExpres
 DEVOPS
 DIFY
-DIV+CSS
+DIV+CS
 Django
-DOBBO
-DOCKE
+DOBO
 Docker
 DOCKER、K8S
 DOCKER容器化
 DOCKER容器化部署
 DORIS
 DSP
-Dubbo
+Dubo
 DWA
 EA
 EasyUI
@@ -204,19 +202,19 @@ ES6+
 ETHERCA
 ETL
 EURESYS
-Express
+Expres
 FASTAPI
-ffmpeg
+fmpeg
 FICO
 FIGMA、HTML5
 Flask
 FLASK 框架
 FLASK、FASTAPI
 Flink
-Flutter
+Fluter
 Framework
 G.723
-GAUSSDB
+GAUSDB
 GDB
 GEM
 GeoServer
@@ -231,13 +229,13 @@ Grunt
 GTEST
 gulp
 HTML5
-H5、小程序、APP
+H5、小程序、AP
 H5前端
 H5页面
-Hadoop
+Hadop
 Halcon
 HARMONYOS
-HASKELL
+HASKEL
 HAVC
 Heritrix
 Hibernate
@@ -246,14 +244,14 @@ HIS
 HIS实施
 HIS软件
 HMI界面
-HOOPS
+HOPS
 HRP
 HR系统
-HTML/CSS
+HTML/CS
 HTML5/
-HTML5/CSS3
-HTTP
-HTTP协议
+HTML5/CS3
+HTP
+HTP协议
 Hybrid
 HYBRID架构
 I2C
@@ -262,8 +260,8 @@ ICPC
 IDE
 iOS
 Iview
-J2EE
-j2ee框架/javaee
+J2E
+j2e框架/javae
 Java
 Javascript
 JavaWeb
@@ -292,22 +290,22 @@ K线
 LABVEIW
 labview
 LANGCHAIN
-Less
+Les
 Libvirt
 LIMS
 Linux
 Linux C
 LINUX C/C++
 LINUX/APACHE
-LINUX、C++
+LINUX、C+
 LINUX内核
 LINUX嵌入式
 LINUX嵌入式驱动测试
 LINUX平台
 LINUX环境
 Linux系统
-LLM
-LLM 或 AI IDE
+LM
+LM 或 AI IDE
 LOT
 Lua
 LVDS
@@ -330,11 +328,11 @@ MODBUS TCP/RTU
 MODBUS、S7、SOCKET
 MODEL-VIEW
 MODELICA
-MODERN C++
+MODERN C+
 MongoDB
-MQTT
+MQT
 MVC
-MVVM
+MVM
 MVX
 Mybatis
 MySQL
@@ -363,13 +361,13 @@ OA
 OA系统
 OBD协议
 Objective-C
-OCC
-OCCT
+OC
+OCT
 OCEANBASE
-Odoo
-ODOO18
-OkHttp
-OOP
+Odo
+ODO18
+OkHtp
+OP
 Open3D
 OPENAI
 OPENCASCADE
@@ -393,7 +391,7 @@ PHOTOSHOP
 PHP
 PHP/JAVA/GO
 PIC单片机
-Pillow
+Pilow
 PLC
 PLC/HMI联调
 PLC程序
@@ -429,7 +427,7 @@ QUARKUS
 QWEN
 QWIDGET
 RAG
-RCNN
+RCN
 REAC
 React
 React Native
@@ -439,9 +437,9 @@ Redux
 RESTful
 RESTFUL API
 Revit
-RIBBON
+RIBON
 RMS
-RNN
+RN
 ROS
 ROS/ROS2
 RPA
@@ -449,15 +447,15 @@ RPA项目
 RPC
 RTL
 Rust
-SAAS
+SAS
 SAP
 SAP系统
-Sass
+Sas
 SCADA
 Scala
 Scrapy
 Scratch
-SCSS
+SCS
 SDK
 SECS
 SECS/GEM
@@ -466,11 +464,11 @@ SERVER
 SERVICENOW平台
 Servlet
 SHADER GRAPH
-Shell
+Shel
 Shiro
 SHOPIFY
 SIP协议
-SKILL
+SKIL
 SLAM
 Socket
 SOC芯片
@@ -481,9 +479,10 @@ SolidWorks
 SOME/IP
 SPI
 Spring
-Spring Boot
+SPRING BOT
 SPRING CLOUD
 SPRING MVC
+SPRINGBOT
 Spring Cloud
 SpringMVC
 SQL
@@ -491,15 +490,15 @@ SQL Server
 SQLite
 SQL调优
 SRM
-SSM
-SSMS
+SM
+SMS
 STARTER、ACTUATOR
 STL
 STL容器
 Struts
 Studio
 SuperMap
-TAILWINDCSS
+TAILWINDCS
 TANSTACK
 Taro
 TBOX
@@ -510,14 +509,14 @@ TCP/RTU、OPC UA
 TCPDUMP
 TensorFlow
 ThinkPHP
-Three.js
+Thre.js
 TICK
 TO B项目
 Tomcat
 Tornado
 Transformer
 TS
-TS、 UNI-APP
+TS、 UNI-AP
 TYPESCEIPT
 TypeScript
 U3D
@@ -531,8 +530,8 @@ UI
 ui框架
 UI绘制
 UI自动化测试
-uni-app
-UNIAPP
+uni-ap
+UNIAP
 Unity
 Unity3D
 Unix
@@ -543,9 +542,9 @@ Vant
 VB
 VB.NET
 VBA
-VC++
+VC+
 Verilog
-VGGNet
+VGNet
 VHAL
 VIBECODING
 VISIONMASTER
@@ -574,7 +573,7 @@ WEB
 Web API
 WEB 端
 WEBAPI
-WebApp
+WebAp
 WebForm
 WEBGIS
 WebGL
@@ -603,7 +602,7 @@ WPF
 WPF / WINFORM
 WPF、SWIFT
 WPF框架
-WVVM
+WVM
 X-RAY
 X86
 X86处理器
@@ -787,7 +786,7 @@ ZMQ
 培训师
 堆垛机
 处方药
-复杂 SAAS 项目
+复杂 SAS 项目
 多媒体管理系统
 多技术栈
 多机型运控模块
