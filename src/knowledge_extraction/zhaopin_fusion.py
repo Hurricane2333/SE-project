@@ -3,7 +3,7 @@ import re
 import os
 
 # ==================== 配置 ====================
-INPUT_DIR = "../../data"
+INPUT_DIR = "../../data/data_extracted"
 OUTPUT_DIR = "../../data/fusion"
 
 # ==================== 1. 同义词映射 ====================
@@ -42,6 +42,7 @@ SKILL_SYNONYMS = {
     ".net": ".NET",
     ".NET Core": ".NET Core",
     ".NET CORE": ".NET Core",
+    ".NET CORE开发": ".NET Core",
     "dotnet": ".NET",
     "ASP.NET": "ASP.NET",
     "asp.net": "ASP.NET",
@@ -145,6 +146,7 @@ INVALID_SKILLS = {
     "IT软件", "IT", "互联网",
     "全栈开发", "全栈",
     "软件开发", "程序开发",
+    "届应届生", "届毕业生", "应届生", "毕业生", "校招",
 }
 
 # ==================== 3. 层级前缀定义 ====================
@@ -174,7 +176,24 @@ def normalize_skill(skill):
     if not skill:
         return None
     skill = re.sub(r'[（(].*?[）)]', '', skill).strip()
-    return SKILL_SYNONYMS.get(skill, skill)
+    
+    # 先检查精确匹配
+    if skill in SKILL_SYNONYMS:
+        return SKILL_SYNONYMS[skill]
+    
+    # 检查大小写变体
+    for key in SKILL_SYNONYMS:
+        if key.lower() == skill.lower():
+            return SKILL_SYNONYMS[key]
+    
+    # 移除常见后缀（开发、工程师等）
+    skill = re.sub(r'(开发|工程师|编程|设计|技术)$', '', skill).strip()
+    
+    # 再次检查
+    if skill in SKILL_SYNONYMS:
+        return SKILL_SYNONYMS[skill]
+    
+    return skill
 
 def is_valid_skill(skill):
     """判断技能是否有效"""
@@ -302,13 +321,23 @@ def remove_duplicate_positions(df_position, df_rel_skill, df_rel_city, df_rel_co
     return df_position, df_rel_skill, df_rel_city, df_rel_company
 
 def clean_invalid_skills(df_skill, df_rel_skill):
-    """剔除无效技能"""
+    """剔除无效技能并标准化"""
     print("\n3. 剔除无效技能...")
     
     original_count = len(df_skill)
     
+    # 标准化技能实体表的技能名称
+    df_skill['id:ID'] = df_skill['id:ID'].apply(normalize_skill)
+    
     # 过滤无效技能
     df_skill = df_skill[df_skill['id:ID'].apply(is_valid_skill)]
+    
+    # 去重（按标准化后的名称）
+    df_skill = df_skill.drop_duplicates(subset=['id:ID'], keep='first')
+    
+    # 更新技能标签（如果有）
+    if 'name_cn:label' in df_skill.columns:
+        df_skill['name_cn:label'] = df_skill['id:ID']
     
     # 保留有效技能的关系
     valid_skills = set(df_skill['id:ID'])
