@@ -82,13 +82,13 @@ public interface PositionRepository extends Neo4jRepository<Position, String> {
             @Param("minSalary") Double minSalary);
 
     /**
-     * 查询岗位晋升路径
+     * 查询岗位晋升路径（排除自身，按平均薪资排序）
      */
     @Query("MATCH path = (start:Position)-[:PROMOTES_TO*1..5]->(end:Position) " +
            "WHERE start.id = $positionId " +
-           "WITH path, length(path) as len " +
-           "ORDER BY len DESC " +
-           "LIMIT 3 " +
-           "RETURN nodes(path)")
+           "WITH path, (end.salary_min + end.salary_max) * end.salary_months / 24.0 as avgSalary " +
+           "ORDER BY avgSalary DESC " +
+           "LIMIT 20 " +
+           "RETURN tail(nodes(path))")
     List<List<Position>> getCareerPath(@Param("positionId") String positionId);
 }

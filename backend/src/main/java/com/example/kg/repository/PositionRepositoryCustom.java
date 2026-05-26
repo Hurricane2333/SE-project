@@ -29,7 +29,7 @@ public class PositionRepositoryCustom {
         String cypher = "MATCH (p:Position)-[:REQUIRES]->(s:Skill) " +
                 "WITH p, collect(toLower(s.id)) AS positionSkills " +
                 "WHERE ($city IS NULL OR toLower(p.city) = toLower($city)) " +
-                "AND ($minSalary IS NULL OR p.salary_max >= $minSalary) " +
+                "AND ($minSalary IS NULL OR p.salary_min >= $minSalary) " +
                 "WITH p, positionSkills, " +
                 "[s IN $skills WHERE toLower(s) IN positionSkills] AS matchedSkills " +
                 "WHERE size(matchedSkills) > 0 " +
