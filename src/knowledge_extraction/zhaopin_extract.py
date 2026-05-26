@@ -26,6 +26,10 @@ import re
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
+import sys
+sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")
+
 # 这些 import/工具在“Step 3/5 逐行抽取”里会用到：
 # - csv: 读入清洗后的表、写出节点表/关系表
 # - re: 解析薪资、拆分技能标签、从 URL 提取 jobdetail 编号

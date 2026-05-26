@@ -9,6 +9,10 @@ import time  # 用于等待
 import urllib.error  # 捕获 HTTP 请求的错误（比如 401/404）
 import urllib.request  # 使用标准库发 HTTP 请求（不依赖 requests）
 
+import sys
+sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")
+
 """
 这个脚本解决两件事（对应你负责的“图数据库落地”）：
 1) 把 data/fusion/ 产出的 4 个实体表 + 4 个关系表，导入到 Neo4j（含约束/索引）；

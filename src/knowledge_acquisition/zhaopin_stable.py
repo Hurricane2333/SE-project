@@ -11,6 +11,10 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.edge.options import Options
 
+import sys
+sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")
+
 # ==================== 配置 ====================
 KEYWORDS = ["Java", "Python", "C++", "C#", "HTML5", "JavaScript"]
 MAX_PAGES = 50             # 每个关键词最多采集的页数

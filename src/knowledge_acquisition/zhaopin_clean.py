@@ -4,6 +4,10 @@ import re
 import os
 from urllib.parse import urlparse
 
+import sys
+sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")
+
 # ==================== 配置 ====================
 INPUT_PATTERN = "data_original/zhaopin_positions_*.csv"
 OUTPUT_FILE = "../../data/zhaopin_cleaned.csv"
